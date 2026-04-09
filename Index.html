@@ -1,0 +1,315 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Dengue App V12</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        input, select { font-size: 16px !important; }
+        .sidebar { transition: transform 0.3s ease-in-out; }
+        .tab-content { display: none; }
+        .active-tab { display: block; }
+        
+        /* Gráfico Circular Simples */
+        .chart-container {
+            position: relative;
+            width: 150px;
+            height: 150px;
+            margin: 0 auto;
+        }
+        .circular-chart {
+            display: block;
+            margin: 10px auto;
+            max-width: 100%;
+            max-height: 250px;
+        }
+        .circle-bg { fill: none; stroke: #e2e8f0; stroke-width: 3.8; }
+        .circle { fill: none; stroke-width: 2.8; stroke-linecap: round; transition: stroke-dasharray 0.3s ease; }
+        .percentage { fill: #1e293b; font-family: sans-serif; font-size: 0.5em; text-anchor: middle; font-weight: bold; }
+    </style>
+</head>
+<body class="bg-slate-100 font-sans text-slate-900 overflow-x-hidden">
+
+    <div id="customConfirm" class="fixed inset-0 bg-slate-900/80 z-[200] hidden flex items-center justify-center p-6">
+        <div class="bg-white w-full max-w-xs rounded-[32px] p-6 shadow-2xl text-center">
+            <p id="confirmMessage" class="text-sm text-slate-600 font-bold mb-6"></p>
+            <div class="flex gap-3">
+                <button id="btnConfirmCancel" class="flex-1 py-3 bg-slate-100 text-slate-500 rounded-2xl font-bold uppercase text-[10px]">Cancelar</button>
+                <button id="btnConfirmOk" class="flex-1 py-3 bg-yellow-500 text-white rounded-2xl font-black uppercase text-[10px]">Confirmar</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="modalOpcoes" class="fixed inset-0 bg-slate-900/80 z-[150] hidden flex items-end justify-center">
+        <div class="bg-white w-full rounded-t-[40px] p-8 pb-10 shadow-2xl space-y-4">
+            <button onclick="iniciarEdicao()" class="w-full py-5 bg-slate-100 text-slate-700 rounded-2xl font-black uppercase text-sm">📝 Editar Dados</button>
+            <button onclick="abrirHistorico()" class="w-full py-5 bg-blue-50 text-blue-600 rounded-2xl font-black uppercase text-sm">📜 Ver Histórico</button>
+            <button onclick="fecharModais()" class="w-full py-4 text-slate-400 font-bold uppercase text-[10px]">Fechar</button>
+        </div>
+    </div>
+
+    <div id="modalHistorico" class="fixed inset-0 bg-slate-900/80 z-[160] hidden flex items-center justify-center p-6">
+        <div class="bg-white w-full max-w-sm rounded-[32px] p-6 shadow-2xl overflow-hidden">
+            <h3 class="text-lg font-black text-slate-800 uppercase mb-4 italic">Histórico</h3>
+            <div id="listaHistorico" class="max-h-[40vh] overflow-y-auto space-y-2 mb-6"></div>
+            <button onclick="fecharModais()" class="w-full py-4 bg-slate-800 text-white rounded-2xl font-black uppercase text-xs">Voltar</button>
+        </div>
+    </div>
+
+    <header class="sticky top-0 bg-yellow-500 text-yellow-900 p-4 shadow-lg z-50 flex justify-between items-center">
+        <h1 id="tituloPagina" class="font-black tracking-tighter text-xl uppercase italic">Imóveis</h1>
+        <div class="flex gap-4">
+            <button onclick="mudarAba('inicio')" class="font-black text-[10px] uppercase">Lista</button>
+            <button onclick="mudarAba('metas')" class="font-black text-[10px] uppercase">Metas</button>
+        </div>
+    </header>
+
+    <main class="max-w-md mx-auto p-4">
+        
+        <div id="tab-inicio" class="tab-content active-tab">
+            <details id="formDetails" class="bg-white rounded-3xl shadow-sm border border-slate-200 mb-6 overflow-hidden">
+                <summary class="p-5 font-bold text-yellow-600 flex justify-between items-center cursor-pointer uppercase text-xs">
+                    <span id="txtAcao">+ Novo Registro</span>
+                </summary>
+                <div class="p-5 grid grid-cols-2 gap-3 bg-white border-t">
+                    <div class="col-span-2">
+                        <label class="text-[9px] font-black text-slate-400 uppercase italic">Logradouro</label>
+                        <input id="fNome" type="text" class="w-full p-4 bg-slate-50 rounded-2xl ring-1 ring-slate-200 outline-none font-bold">
+                    </div>
+                    <div><label class="text-[9px] font-black text-slate-400 uppercase">Censitário</label><input id="fCensitario" type="number" class="w-full p-4 bg-slate-50 rounded-2xl ring-1 ring-slate-200"></div>
+                    <div><label class="text-[9px] font-black text-slate-400 uppercase">Área</label><input id="fArea" type="text" oninput="formatarArea(this)" class="w-full p-4 bg-slate-50 rounded-2xl ring-1 ring-slate-200 font-bold"></div>
+                    <div><label class="text-[9px] font-black text-slate-800 uppercase font-bold">Cadastro</label><input id="fCadastro" type="number" class="w-full p-4 bg-yellow-50 rounded-2xl ring-1 ring-yellow-200 font-bold"></div>
+                    <div><label class="text-[9px] font-black text-slate-400 uppercase">Nº</label><input id="fNumero" type="number" class="w-full p-4 bg-slate-50 rounded-2xl ring-1 ring-slate-200"></div>
+                    <div class="col-span-2">
+                        <label class="text-[9px] font-black text-yellow-600 uppercase font-bold">Próxima Vistoria</label>
+                        <input id="fDataRetorno" type="date" class="w-full p-4 bg-yellow-50 rounded-2xl ring-1 ring-yellow-200 font-bold">
+                    </div>
+                    <div class="col-span-2">
+                        <button id="btnGPS" onclick="obterGPS()" class="w-full py-3 bg-slate-100 text-slate-600 rounded-xl text-[10px] font-black border-2 border-dashed border-slate-300 uppercase">📍 Capturar Local</button>
+                        <input id="fGps" type="hidden">
+                    </div>
+                    <div class="col-span-2 flex flex-col gap-2 mt-2">
+                        <button onclick="salvarImovel()" class="w-full bg-yellow-500 text-white font-black py-5 rounded-2xl shadow-lg uppercase text-sm">Salvar Registro</button>
+                        <div class="flex gap-2">
+                            <button id="btnExcluirEdicao" onclick="excluirRegistro()" class="hidden flex-1 bg-red-100 text-red-600 font-bold py-4 rounded-2xl uppercase text-[10px]">Excluir</button>
+                            <button id="btnCancelaEdicao" onclick="limparCampos()" class="hidden flex-1 bg-gray-200 text-gray-500 font-bold py-4 rounded-2xl uppercase text-[10px]">Parar</button>
+                        </div>
+                    </div>
+                </div>
+            </details>
+
+            <div class="bg-white p-4 rounded-3xl shadow-sm mb-6 border border-slate-200 space-y-3">
+                <input id="buscaTexto" onkeyup="renderizar()" type="text" placeholder="🔍 Buscar..." class="w-full p-4 rounded-2xl bg-slate-50 outline-none font-bold">
+                <div class="container-datas">
+                    <div class="input-data-box"><input id="dataInicio" type="date" onchange="renderizar()"></div>
+                    <span class="text-slate-400 font-black text-[8px] uppercase px-1">ATÉ</span>
+                    <div class="input-data-box"><input id="dataFim" type="date" onchange="renderizar()"></div>
+                </div>
+            </div>
+            <div id="listaImoveis" class="space-y-4 pb-20"></div>
+        </div>
+
+        <div id="tab-metas" class="tab-content">
+            <div class="bg-white p-8 rounded-[40px] shadow-sm border border-slate-200 text-center mb-6">
+                <h2 class="font-black uppercase italic text-slate-800 mb-6">Progresso de Trabalho</h2>
+                <div class="chart-container">
+                    <svg viewBox="0 0 36 36" class="circular-chart">
+                        <path class="circle-bg" d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831" />
+                        <path id="circleProgress" class="circle" stroke="#eab308" stroke-dasharray="0, 100" d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831" />
+                        <text x="18" y="20.35" class="percentage" id="percTexto">0%</text>
+                    </svg>
+                </div>
+                <p id="statsTexto" class="text-[10px] font-black text-slate-400 uppercase mt-4"></p>
+            </div>
+
+            <h3 class="font-black uppercase italic text-red-500 text-xs mb-4 ml-2">⚠️ Imóveis Pendentes</h3>
+            <div id="listaPendentes" class="space-y-3 pb-20"></div>
+        </div>
+
+    </main>
+
+    <script>
+        let imoveis = JSON.parse(localStorage.getItem('DENGUE_V12')) || [];
+        let editandoId = null;
+        let idSelecionado = null;
+
+        function mudarAba(aba) {
+            document.querySelectorAll('.tab-content').forEach(t => t.classList.remove('active-tab'));
+            document.getElementById('tab-' + aba).classList.add('active-tab');
+            document.getElementById('tituloPagina').innerText = aba === 'inicio' ? 'Imóveis' : 'Metas';
+            if(aba === 'metas') atualizarMetas();
+        }
+
+        function fecharModais() {
+            document.getElementById('modalOpcoes').classList.add('hidden');
+            document.getElementById('modalHistorico').classList.add('hidden');
+            document.getElementById('customConfirm').classList.add('hidden');
+        }
+
+        function obterGPS() {
+            const btn = document.getElementById('btnGPS');
+            btn.innerText = "⌛ LOCALIZANDO...";
+            
+            // Timeout de 5 segundos e desativação de alta precisão extrema para ser mais rápido
+            navigator.geolocation.getCurrentPosition((pos) => {
+                const coord = `${pos.coords.latitude},${pos.coords.longitude}`;
+                document.getElementById('fGps').value = coord;
+                btn.innerText = "✅ LOCALIZAÇÃO OK";
+                btn.classList.replace('bg-slate-100', 'bg-green-50');
+            }, () => {
+                alert("GPS lento ou desativado.");
+                btn.innerText = "📍 Tentar Novamente";
+            }, { enableHighAccuracy: false, timeout: 5000 });
+        }
+
+        function salvarImovel() {
+            const nome = document.getElementById('fNome').value;
+            const cadastro = document.getElementById('fCadastro').value;
+            const dataRetorno = document.getElementById('fDataRetorno').value;
+
+            if (!nome || !cadastro || !dataRetorno) return alert("Preencha os campos!");
+
+            const registro = {
+                id: editandoId || Date.now(),
+                nome: nome,
+                censitario: document.getElementById('fCensitario').value,
+                area: document.getElementById('fArea').value,
+                cadastro: cadastro,
+                numero: document.getElementById('fNumero').value,
+                gps: document.getElementById('fGps').value,
+                dataISO: new Date().toISOString().split('T')[0],
+                dataRetorno: dataRetorno,
+                historico: editandoId ? (imoveis.find(i => i.id === editandoId).historico || []) : []
+            };
+
+            if (editandoId) imoveis = imoveis.map(i => i.id === editandoId ? registro : i);
+            else imoveis.unshift(registro);
+
+            localStorage.setItem('DENGUE_V12', JSON.stringify(imoveis));
+            limparCampos();
+            renderizar();
+        }
+
+        function atualizarCiclo(id, meses) {
+            const label = meses === 1 ? "POSITIVA" : "NEGATIVA";
+            mostrarConfirmacao(`Confirmar vistoria ${label}?`, () => {
+                const idx = imoveis.findIndex(i => i.id === id);
+                if (idx !== -1) {
+                    const hoje = new Date();
+                    if(!imoveis[idx].historico) imoveis[idx].historico = [];
+                    imoveis[idx].historico.unshift({ data: hoje.toLocaleDateString('pt-BR'), resultado: label });
+                    hoje.setMonth(hoje.getMonth() + meses);
+                    imoveis[idx].dataRetorno = hoje.toISOString().split('T')[0];
+                    localStorage.setItem('DENGUE_V12', JSON.stringify(imoveis));
+                    renderizar();
+                }
+            });
+        }
+
+        function atualizarMetas() {
+            const total = imoveis.length;
+            const concluidos = imoveis.filter(i => i.historico && i.historico.length > 0).length;
+            const pendentes = imoveis.filter(i => !i.historico || i.historico.length === 0);
+            
+            const perc = total > 0 ? Math.round((concluidos / total) * 100) : 0;
+            document.getElementById('circleProgress').setAttribute('stroke-dasharray', `${perc}, 100`);
+            document.getElementById('percTexto').textContent = perc + "%";
+            document.getElementById('statsTexto').textContent = `${concluidos} feitos / ${total - concluidos} faltam`;
+
+            const lista = document.getElementById('listaPendentes');
+            lista.innerHTML = "";
+            pendentes.forEach(i => {
+                lista.innerHTML += `
+                    <div class="bg-white p-4 rounded-3xl border border-red-100 flex justify-between items-center">
+                        <div>
+                            <p class="text-[8px] font-black text-slate-400 uppercase">CAD: ${i.cadastro}</p>
+                            <p class="font-bold text-slate-700 text-sm uppercase">${i.nome}</p>
+                        </div>
+                        <button onclick="mudarAba('inicio')" class="text-[10px] font-black text-yellow-600">VISITAR ➔</button>
+                    </div>
+                `;
+            });
+        }
+
+        function abrirMapa(gps) {
+            if(!gps) return alert("Sem GPS.");
+            window.open(`https://www.google.com/maps/dir/?api=1&destination=${gps}`, '_blank');
+        }
+
+        function abrirMenuOpcoes(id) { idSelecionado = id; document.getElementById('modalOpcoes').classList.remove('hidden'); }
+        
+        function abrirHistorico() {
+            const item = imoveis.find(i => i.id === idSelecionado);
+            const lista = document.getElementById('listaHistorico');
+            lista.innerHTML = item.historico?.length ? item.historico.map(h => `
+                <div class="bg-slate-50 p-3 rounded-xl border border-slate-100">
+                    <p class="text-[9px] font-black text-slate-400">${h.data}</p>
+                    <p class="text-xs font-bold ${h.resultado === 'POSITIVA' ? 'text-red-500' : 'text-green-500'}">${h.resultado}</p>
+                </div>
+            `).join('') : "<p class='text-center py-4 text-slate-400'>Vazio</p>";
+            fecharModais();
+            document.getElementById('modalHistorico').classList.remove('hidden');
+        }
+
+        function iniciarEdicao() { fecharModais(); editar(idSelecionado); }
+
+        function editar(id) {
+            const item = imoveis.find(i => i.id === id);
+            editandoId = id;
+            document.getElementById('fNome').value = item.nome;
+            document.getElementById('fCadastro').value = item.cadastro;
+            document.getElementById('fNumero').value = item.numero;
+            document.getElementById('fDataRetorno').value = item.dataRetorno;
+            document.getElementById('fGps').value = item.gps || "";
+            document.getElementById('txtAcao').innerText = "📝 Editando";
+            document.getElementById('formDetails').setAttribute('open', true);
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+
+        function mostrarConfirmacao(msg, cb) {
+            document.getElementById('confirmMessage').innerText = msg;
+            document.getElementById('customConfirm').classList.remove('hidden');
+            document.getElementById('btnConfirmOk').onclick = () => { fecharModais(); cb(); };
+            document.getElementById('btnConfirmCancel').onclick = fecharModais;
+        }
+
+        function limparCampos() {
+            editandoId = null;
+            document.querySelectorAll('input').forEach(i => i.value = "");
+            document.getElementById('btnGPS').innerText = "📍 Capturar Local";
+            document.getElementById('formDetails').removeAttribute('open');
+            document.getElementById('txtAcao').innerText = "+ Novo Registro";
+        }
+
+        function formatarArea(i) {
+            let v = i.value.replace(/\D/g, "");
+            if (v.length >= 2) i.value = v.slice(0, v.length - 1) + "." + v.slice(v.length - 1);
+        }
+
+        function renderizar() {
+            const lista = document.getElementById('listaImoveis');
+            const busca = document.getElementById('buscaTexto').value.toLowerCase();
+            lista.innerHTML = imoveis.filter(i => i.nome.toLowerCase().includes(busca) || i.cadastro.includes(busca)).map(i => `
+                <div class="bg-white p-4 rounded-[32px] shadow-sm border border-slate-200 flex items-center gap-3">
+                    <div class="flex-1 min-w-0">
+                        <p class="text-[8px] font-black text-yellow-600 uppercase">CAD: ${i.cadastro}</p>
+                        <h3 class="font-bold text-slate-800 leading-tight truncate uppercase text-sm">${i.nome}, ${i.numero}</h3>
+                        <p class="text-[10px] text-red-600 font-black mt-1">VISTORIA: ${i.dataRetorno.split('-').reverse().join('/')}</p>
+                    </div>
+                    <div class="flex flex-col gap-1">
+                        <button onclick="atualizarCiclo(${i.id}, 1)" class="bg-red-500 text-white px-3 py-2 rounded-xl font-black text-[8px]">POS</button>
+                        <button onclick="atualizarCiclo(${i.id}, 3)" class="bg-green-500 text-white px-3 py-2 rounded-xl font-black text-[8px]">NEG</button>
+                    </div>
+                    <div class="flex flex-col gap-1">
+                        <button onclick="abrirMapa('${i.gps}')" class="bg-slate-100 p-3 rounded-2xl text-[12px] grayscale hover:grayscale-0">📍</button>
+                        <button onclick="abrirMenuOpcoes(${i.id})" class="bg-slate-50 p-3 rounded-2xl text-slate-400 font-bold text-[12px]">⋮</button>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        renderizar();
+    </script>
+</body>
+</html>
